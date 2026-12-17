@@ -195,6 +195,18 @@ textarea{min-height:92px;resize:vertical}
 .ract{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
 .ract .btn{min-height:40px;padding:6px 16px;font-size:14px}
 .panel .ract .btn{min-height:44px}
+.rkbar{margin:2px 0 8px}
+.rkchips{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}.rkchips::-webkit-scrollbar{display:none}.rkchips .chip{flex:none;min-height:34px;padding:4px 13px;font-size:13px}
+.rkmode{display:flex;gap:6px;margin:0 0 6px}.rkmode .chip{min-height:32px;padding:3px 12px;font-size:12.5px}
+.rkrow{display:grid;grid-template-columns:42px 60px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 0;color:inherit;font:inherit;cursor:pointer}
+.rkrow .no{font-family:var(--f-mono);font-size:15px;text-align:center;color:var(--ink2)}.rkrow .no.m{font-size:26px;line-height:1}
+.rkrow .th{width:60px;height:60px;border-radius:8px;background:var(--ph);overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--fish)}.rkrow .th img{width:100%;height:100%;object-fit:contain}.rkrow .th svg{width:30px;height:30px}
+.rkrow .nm{font-weight:700;font-size:15px;overflow-wrap:anywhere}.rkrow .sub{font-size:12px;color:var(--ink2);margin-top:2px;overflow-wrap:anywhere}
+.rkrow .sz{font-family:var(--f-mono);font-size:19px;font-weight:500;text-align:right;white-space:nowrap}.rkrow .sz small{font-size:11px;color:var(--ink2);margin-left:2px}.rkrow .sz em{display:block;font-style:normal;font-size:11px;color:var(--ink2);font-weight:400}
+.rkrow.top1 .sz{color:var(--camellia)}
+.rksum{display:flex;gap:16px;flex-wrap:wrap;margin:4px 0 8px;font-size:13px;color:var(--ink2)}.rksum b{color:var(--ink);font-family:var(--f-mono);font-size:16px;font-weight:500}
+.rkbox{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;margin:12px 0 0;font-size:13.5px}.rkbox ol{margin:6px 0 8px;padding:0;list-style:none}.rkbox li{display:flex;gap:8px;padding:2px 0}.rkbox li span:first-child{width:2.2em}.rkbox li span:last-child{margin-left:auto;color:var(--ink2);font-size:12px}
+.rkb{display:inline-block;margin-left:8px;padding:0 8px;border-radius:99px;font-size:11.5px;background:var(--ph);font-weight:500}
 .sectionlabel{font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;color:var(--ink2);margin:26px 0 0}
 
 form{display:grid;gap:16px;margin-top:6px}
@@ -309,6 +321,7 @@ form{display:grid;gap:16px;margin-top:6px}
       <input type="search" id="fl-q" placeholder="名前・場所・メモで探す" aria-label="検索">
       <span id="spotchip"></span>
     </div>
+    <div class="rkbar"><button type="button" class="btn sub" data-act="rank">🏆 大物ランキング</button></div>
     <p class="count" id="count"></p>
     <div id="guide"></div>
   </section>
@@ -347,7 +360,7 @@ var FISHP='<path d="M2 12c3-5 9-6 14-2v4c-5 4-11 3-14-2z"/><path d="M16 12l6-5v1
 
 var $=function(s){return document.querySelector(s);};
 var db=null, assets=null, records=[], points=[], loaded=false, timedOut=false, memory=false;
-var state={mf:{fish:true,plant:true,animal:true,place:true},view:'map',kind:'all',island:'all',sort:'no',q:'',spot:null,selPt:null,ptFilter:null,openKey:null,form:null,sel:null};
+var state={rankOpen:false,rankSp:'all',rankMode:'rec',mf:{fish:true,plant:true,animal:true,place:true},view:'map',kind:'all',island:'all',sort:'no',q:'',spot:null,selPt:null,ptFilter:null,openKey:null,form:null,sel:null};
 var mainMap=null, pickMap=null;
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -1031,6 +1044,67 @@ function renderPlaces(){
   }).join('');
   el.innerHTML=ptHtml+el.innerHTML;
 }
+function sizeOf(r){return (r.kind==='fish'&&r.size!==''&&r.size!=null&&isFinite(Number(r.size)))?Number(r.size):null;}
+function fmtSize(n){return (Math.round(n*10)/10).toString();}
+function rankList(recs){
+  var l=recs.filter(function(r){return sizeOf(r)!==null;}).sort(function(a,b){return sizeOf(b)-sizeOf(a)||byDateDesc(a,b);});
+  var rk=1;l.forEach(function(r,i){if(i>0&&sizeOf(r)<sizeOf(l[i-1]))rk=i+1;r._rk=rk;});
+  return l;
+}
+function medal(n){return n===1?'🥇':n===2?'🥈':n===3?'🥉':'';}
+function rankBadge(n){return medal(n)+' '+n+'位';}
+function rankRowHTML(r,rk,extra){
+  var cv=r.photos&&r.photos[0],m=medal(rk);
+  return '<button type="button" class="rkrow'+(rk===1?' top1':'')+'" data-act="open" data-key="'+esc(r.kind+'|'+r.name)+'">'
+    +'<span class="no'+(m?' m':'')+'">'+(m||(rk+'位'))+'</span>'
+    +'<span class="th">'+(cv?'<img decoding="async" loading="lazy" alt="" src="'+esc(photoSrc(cv))+'">':icon('fish'))+'</span>'
+    +'<span><div class="nm">'+esc(r.name)+'</div><div class="sub">'+esc(fmtDate(r.date)+' ・ '+placeLabel(r))+'</div>'
+    +(r.lureName?'<div class="sub">🎣 '+esc(r.lureName+(r.lure?'（'+r.lure+'）':''))+'</div>':'')+'</span>'
+    +'<span class="sz">'+fmtSize(sizeOf(r))+'<small>cm</small>'+(extra?'<em>'+esc(extra)+'</em>':'')+'</span></button>';
+}
+function rankingHTML(){
+  var fish=records.filter(function(r){return r.kind==='fish';});
+  var sized=rankList(fish),unsized=fish.length-sized.length;
+  var h='<h2 class="title" id="sheet-title">🏆 大物ランキング</h2>';
+  var spm=new Map();
+  sized.forEach(function(r){var k='fish|'+r.name;if(!spm.has(k))spm.set(k,{key:k,name:r.name,n:0});spm.get(k).n++;});
+  var sps=Array.from(spm.values()).sort(function(a,b){return b.n-a.n||a.name.localeCompare(b.name,'ja');});
+  if(state.rankSp!=='all'&&!spm.has(state.rankSp))state.rankSp='all';
+  if(!sized.length){
+    return h+'<p class="meta" style="margin:10px 0">全長を入力した魚の記録がまだありません。魚の記録に「全長（cm）」を入れると、ここに大きい順に並びます。</p>'+(unsized?'<p class="meta">全長が未入力の記録：'+unsized+'件</p>':'');
+  }
+  h+='<div class="rkchips" role="group" aria-label="魚種">'
+    +'<button type="button" class="chip" data-act="rank-sp" data-k="all" aria-pressed="'+(state.rankSp==='all')+'">全魚種</button>'
+    +sps.map(function(x){return '<button type="button" class="chip" data-act="rank-sp" data-k="'+esc(x.key)+'" aria-pressed="'+(state.rankSp===x.key)+'">'+esc(x.name)+'（'+x.n+'）</button>';}).join('')+'</div>';
+  if(state.rankSp==='all'){
+    h+='<div class="rkmode" role="group" aria-label="表示"><button type="button" class="chip" data-act="rank-mode" data-m="rec" aria-pressed="'+(state.rankMode==='rec')+'">記録ごと</button><button type="button" class="chip" data-act="rank-mode" data-m="best" aria-pressed="'+(state.rankMode==='best')+'">魚種ごとの最大</button></div>';
+    var rows;
+    if(state.rankMode==='best'){
+      var seen={},best=[];sized.forEach(function(r){if(!seen[r.name]){seen[r.name]=1;best.push(r);}});
+      rankList(best);rows=best;
+    }else rows=sized;
+    rows=rows.slice(0,50);
+    h+=rows.map(function(r){var n=spm.get('fish|'+r.name).n;return rankRowHTML(r,r._rk,state.rankMode==='best'?n+'件中':'');}).join('');
+    if(sized.length>50)h+='<p class="meta" style="margin:8px 0">上位50件まで表示しています。</p>';
+  }else{
+    var l=rankList(sized.filter(function(r){return 'fish|'+r.name===state.rankSp;}));
+    var max=sizeOf(l[0]),avg=l.reduce(function(a,r){return a+sizeOf(r);},0)/l.length;
+    h+='<div class="rksum"><span>最大 <b>'+fmtSize(max)+'</b> cm</span><span>平均 <b>'+fmtSize(avg)+'</b> cm</span><span>記録 <b>'+l.length+'</b> 件</span></div>';
+    h+=l.map(function(r){var d=max-sizeOf(r);return rankRowHTML(r,r._rk,d>0?'−'+fmtSize(d)+'cm':'');}).join('');
+  }
+  if(unsized)h+='<p class="meta" style="margin:10px 0">全長が未入力の記録（'+unsized+'件）は順位に入りません。</p>';
+  return h;
+}
+function renderRanking(){if(state.rankOpen)$('#sheetBody').innerHTML=rankingHTML();}
+function openRanking(sp){state.rankOpen=true;state.openKey=null;state.form=null;if(sp)state.rankSp=sp;renderRanking();openSheet();}
+function detailRank(sp){
+  if(sp.kind!=='fish')return {map:{},html:''};
+  var l=rankList(sp.recs);if(l.length<2)return {map:{},html:''};
+  var map={};l.forEach(function(r){map[r.id]=r._rk;});
+  var h='<div class="rkbox"><b>🏆 この魚の大物ランキング</b><ol>'+l.slice(0,3).map(function(r){return '<li><span>'+(medal(r._rk)||(r._rk+'位'))+'</span><span><b>'+fmtSize(sizeOf(r))+' cm</b></span><span>'+esc(fmtDate(r.date))+'</span></li>';}).join('')+'</ol>'
+    +'<button type="button" class="btn sub" data-act="rank-sp-open" data-k="'+esc(sp.key)+'">ランキングを全部見る（'+l.length+'件）</button></div>';
+  return {map:map,html:h};
+}
 function detailHTML(sp){
   var recs=sp.recs.slice().sort(byDateDesc);
   var slides=[];recs.forEach(function(r){r.photos.forEach(function(p){slides.push({p:p,r:r});});});
@@ -1041,6 +1115,7 @@ function detailHTML(sp){
       return '<figure class="slide"><img decoding="async" data-act="photo" data-src="'+esc(photoSrc(s.p))+'" loading="lazy" alt="'+esc(sp.name)+'" src="'+esc(photoSrc(s.p))+'"><figcaption>'+esc(fmtDate(s.r.date)+' ・ '+placeLabel(s.r))+'</figcaption></figure>';
     }).join('')+'</div>'+(slides.length>1?'<button class="pg prev" data-act="prev" aria-label="前の写真">‹</button><button class="pg next" data-act="next" aria-label="次の写真">›</button>':'')+'</div>';
   }else h+='<div class="noph">'+icon(sp.kind)+'</div>';
+  var dr=detailRank(sp);h+=dr.html;
   h+='<p class="sectionlabel">記録 '+recs.length+'件</p>';
   h+=recs.map(function(r){
     var dl='';
@@ -1059,7 +1134,7 @@ function detailHTML(sp){
       if(pt)dl+='<dt>採集ポイント</dt><dd><button type="button" class="recpt" data-act="goto-point" data-id="'+esc(pt.id)+'">'+esc(pt.name)+'</button></dd>';
       if(r.habitat)dl+='<dt>環境</dt><dd>'+esc(r.habitat)+'</dd>';
     }
-    return '<article class="rec"><h3><span class="rd">'+esc(fmtDate(r.date))+'</span><span>'+esc(placeLabel(r))+'</span></h3>'
+    return '<article class="rec"><h3><span class="rd">'+esc(fmtDate(r.date))+'</span><span>'+esc(placeLabel(r))+(dr.map[r.id]?'<span class="rkb">'+rankBadge(dr.map[r.id])+'</span>':'')+'</span></h3>'
       +(dl?'<dl>'+dl+'</dl>':'')+(r.note?'<p>'+esc(r.note)+'</p>':'')
       +'<div class="ract"><button class="btn sub" data-act="edit" data-id="'+esc(r.id)+'">編集</button><button class="btn sub danger" data-act="del" data-id="'+esc(r.id)+'">削除</button></div></article>';
   }).join('');
@@ -1081,16 +1156,17 @@ function render(){
   else if(v==='places')renderPlaces();
   else renderGuide();
   if(state.openKey&&!$('#sheet').hidden)renderDetail();
+  else if(state.rankOpen&&!$('#sheet').hidden)renderRanking();
 }
 
 /* ---------- シート ---------- */
 function openSheet(){$('#sheet').hidden=false;$('#sheet').scrollTop=0;document.documentElement.classList.add('lock');}
 function closeSheet(){
-  $('#sheet').hidden=true;state.openKey=null;state.form=null;document.documentElement.classList.remove('lock');
+  $('#sheet').hidden=true;state.openKey=null;state.rankOpen=false;state.form=null;document.documentElement.classList.remove('lock');
   if(pickMap){pickMap.destroy();pickMap=null;}
 }
 function toast(t){var el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){el.hidden=true;},2400);}
-function openDetail(key){state.openKey=key;state.form=null;renderDetail();openSheet();}
+function openDetail(key){state.rankOpen=false;state.openKey=key;state.form=null;renderDetail();openSheet();}
 
 /* ---------- 写真の位置情報(EXIF) ---------- */
 function tiffInfo(dv,t){
@@ -1640,6 +1716,10 @@ document.addEventListener('click',function(ev){
   if(a==='tab'){setView(t.dataset.view);}
   else if(a==='kind'){state.kind=t.dataset.kind;document.querySelectorAll('[data-act=kind]').forEach(function(b){b.setAttribute('aria-pressed',String(b===t));});render();}
   else if(a==='open'){openDetail(t.dataset.key);}
+  else if(a==='rank'){openRanking();}
+  else if(a==='rank-sp-open'){openRanking(t.dataset.k);}
+  else if(a==='rank-sp'){state.rankSp=t.dataset.k;renderRanking();$('#sheet').scrollTop=0;}
+  else if(a==='rank-mode'){state.rankMode=t.dataset.m;renderRanking();}
   else if(a==='place'){setView('map');selectSpot(t.dataset.key,true);window.scrollTo(0,0);}
   else if(a==='fly'){
     var n=t.dataset.isl;
@@ -1776,7 +1856,6 @@ var sbT=0;window.addEventListener('sb-photo',function(){clearTimeout(sbT);sbT=se
   }catch(e){db=null;assets=null;}
   if(!db){
     clearTimeout(loadTimer);memory=true;
-    try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
     try{
       var kv=await idbGet('kv','data');idbOK=true;
       var allp=await idbAll('ph');allp.forEach(function(e){phURL[e[0]]=URL.createObjectURL(e[1]);});
